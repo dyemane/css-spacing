@@ -29,7 +29,7 @@ export interface Settings {
 	showValues: boolean;
 	opacity: number;
 	showGap: boolean;
-	showInconsistencies: boolean;
+	showInconsistencies: boolean; // default false — opt-in per tab
 }
 
 export type MessageType =

@@ -6,7 +6,7 @@ const DEFAULT_SETTINGS: Settings = {
 	showValues: true,
 	opacity: 0.3,
 	showGap: true,
-	showInconsistencies: true,
+	showInconsistencies: false,
 };
 
 export function App() {
