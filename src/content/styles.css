@@ -1,0 +1,39 @@
+:host {
+	position: fixed;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	z-index: 2147483647;
+}
+
+.csi-overlay {
+	position: absolute;
+	pointer-events: none;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.csi-overlay--margin {
+	background: rgba(255, 165, 0, var(--csi-opacity, 0.3));
+}
+
+.csi-overlay--padding {
+	background: rgba(0, 128, 0, var(--csi-opacity, 0.3));
+}
+
+.csi-overlay--gap {
+	background: rgba(0, 100, 255, var(--csi-opacity, 0.3));
+}
+
+.csi-label {
+	font: 10px / 1 "SF Mono", "Cascadia Code", "Fira Code", monospace;
+	color: #fff;
+	background: rgba(0, 0, 0, 0.75);
+	padding: 1px 4px;
+	border-radius: 2px;
+	white-space: nowrap;
+	pointer-events: none;
+}
