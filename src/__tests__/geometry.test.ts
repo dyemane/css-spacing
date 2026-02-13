@@ -286,7 +286,7 @@ describe("computeOverlayRects", () => {
 			expect(gaps[0].side).toBe("bottom");
 		});
 
-		it("only produces gaps between children on the same row when wrapped", () => {
+		it("produces column-gap and row-gap rects for wrapped flex row", () => {
 			const model = makeModel({
 				gap: { row: 10, column: 10 },
 				flexDirection: "row",
@@ -321,9 +321,182 @@ describe("computeOverlayRects", () => {
 			});
 			const gaps = computeOverlayRects(model).filter((r) => r.type === "gap");
 
-			// Only 1 gap: between the two children on row 1
-			expect(gaps).toHaveLength(1);
+			// 1 column-gap within row 1 + 1 row-gap between rows
+			expect(gaps).toHaveLength(2);
+			// Column-gap between children on row 1
+			expect(gaps[0].side).toBe("right");
 			expect(gaps[0].x).toBe(50);
+			expect(gaps[0].width).toBe(10);
+			// Row-gap between row 1 and row 2
+			expect(gaps[1].side).toBe("bottom");
+			expect(gaps[1].x).toBe(0);
+			expect(gaps[1].y).toBe(40);
+			expect(gaps[1].width).toBe(110); // spans full extent of both rows
+			expect(gaps[1].height).toBe(10);
+			expect(gaps[1].value).toBe(10);
+		});
+
+		it("row-gap rect spans full width across both rows", () => {
+			const model = makeModel({
+				gap: { row: 16, column: 16 },
+				flexDirection: "row",
+				childRects: [
+					// Row 1: one wide child
+					makeRect({
+						left: 0,
+						right: 200,
+						top: 0,
+						bottom: 50,
+						width: 200,
+						height: 50,
+					}),
+					// Row 2: one narrow child offset to the right
+					makeRect({
+						left: 50,
+						right: 100,
+						top: 66,
+						bottom: 116,
+						width: 50,
+						height: 50,
+					}),
+				],
+			});
+			const gaps = computeOverlayRects(model).filter((r) => r.type === "gap");
+
+			expect(gaps).toHaveLength(1);
+			expect(gaps[0].side).toBe("bottom");
+			expect(gaps[0].x).toBe(0); // min left across both rows
+			expect(gaps[0].y).toBe(50);
+			expect(gaps[0].width).toBe(200); // max right across both rows
+			expect(gaps[0].height).toBe(16);
+			expect(gaps[0].value).toBe(16);
+		});
+
+		it("wrapped flex column produces row-gap within column and column-gap between columns", () => {
+			const model = makeModel({
+				gap: { row: 8, column: 12 },
+				flexDirection: "column",
+				childRects: [
+					// Column 1: two children
+					makeRect({
+						left: 0,
+						right: 60,
+						top: 0,
+						bottom: 30,
+						width: 60,
+						height: 30,
+					}),
+					makeRect({
+						left: 0,
+						right: 60,
+						top: 38,
+						bottom: 68,
+						width: 60,
+						height: 30,
+					}),
+					// Column 2: one child (wrapped)
+					makeRect({
+						left: 72,
+						right: 132,
+						top: 0,
+						bottom: 30,
+						width: 60,
+						height: 30,
+					}),
+				],
+			});
+			const gaps = computeOverlayRects(model).filter((r) => r.type === "gap");
+
+			// 1 row-gap within col 1 + 1 column-gap between columns
+			expect(gaps).toHaveLength(2);
+			// Row-gap within column 1
+			expect(gaps[0].side).toBe("bottom");
+			expect(gaps[0].y).toBe(30);
+			expect(gaps[0].height).toBe(8);
+			expect(gaps[0].value).toBe(8);
+			// Column-gap between column 1 and column 2
+			expect(gaps[1].side).toBe("right");
+			expect(gaps[1].x).toBe(60);
+			expect(gaps[1].width).toBe(12);
+			expect(gaps[1].y).toBe(0); // min top across both columns
+			expect(gaps[1].height).toBe(68); // max bottom across both columns
+			expect(gaps[1].value).toBe(12);
+		});
+
+		it("produces 2 row-gap rects for 3 wrapped rows", () => {
+			const model = makeModel({
+				gap: { row: 10, column: 10 },
+				flexDirection: "row",
+				childRects: [
+					// Row 1
+					makeRect({
+						left: 0,
+						right: 80,
+						top: 0,
+						bottom: 30,
+						width: 80,
+						height: 30,
+					}),
+					// Row 2
+					makeRect({
+						left: 0,
+						right: 80,
+						top: 40,
+						bottom: 70,
+						width: 80,
+						height: 30,
+					}),
+					// Row 3
+					makeRect({
+						left: 0,
+						right: 80,
+						top: 80,
+						bottom: 110,
+						width: 80,
+						height: 30,
+					}),
+				],
+			});
+			const gaps = computeOverlayRects(model).filter((r) => r.type === "gap");
+
+			// No column-gaps (1 child per row), 2 row-gaps between rows
+			expect(gaps).toHaveLength(2);
+			expect(gaps[0].side).toBe("bottom");
+			expect(gaps[0].y).toBe(30);
+			expect(gaps[0].height).toBe(10);
+			expect(gaps[1].side).toBe("bottom");
+			expect(gaps[1].y).toBe(70);
+			expect(gaps[1].height).toBe(10);
+		});
+
+		it("single row produces only column-gaps, no row-gap", () => {
+			const model = makeModel({
+				gap: { row: 10, column: 10 },
+				flexDirection: "row",
+				childRects: [
+					makeRect({
+						left: 0,
+						right: 40,
+						top: 0,
+						bottom: 30,
+						width: 40,
+						height: 30,
+					}),
+					makeRect({
+						left: 50,
+						right: 90,
+						top: 0,
+						bottom: 30,
+						width: 40,
+						height: 30,
+					}),
+				],
+			});
+			const gaps = computeOverlayRects(model).filter((r) => r.type === "gap");
+
+			expect(gaps).toHaveLength(1);
+			expect(gaps[0].side).toBe("right");
+			expect(gaps[0].x).toBe(40);
 			expect(gaps[0].width).toBe(10);
 		});
 

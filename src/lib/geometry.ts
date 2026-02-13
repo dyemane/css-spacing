@@ -124,6 +124,27 @@ export function computeOverlayRects(model: SpacingModel): OverlayRect[] {
 					});
 				}
 			}
+			// Row-gap rects between adjacent rows
+			for (let i = 0; i < rows.length - 1; i++) {
+				const prevRow = rows[i];
+				const nextRow = rows[i + 1];
+				const gapY = Math.max(...prevRow.map((r) => r.bottom));
+				const gapTop = Math.min(...nextRow.map((r) => r.top));
+				const gapHeight = gapTop - gapY;
+				if (gapHeight <= 0) continue;
+				const allRects = [...prevRow, ...nextRow];
+				const x = Math.min(...allRects.map((r) => r.left));
+				const right = Math.max(...allRects.map((r) => r.right));
+				rects.push({
+					type: "gap",
+					side: "bottom",
+					x,
+					y: gapY,
+					width: right - x,
+					height: gapHeight,
+					value: model.gap.row,
+				});
+			}
 		} else {
 			// Group children into columns by similar left values
 			const cols = groupByColumn(children);
@@ -146,6 +167,27 @@ export function computeOverlayRects(model: SpacingModel): OverlayRect[] {
 						value: model.gap.row,
 					});
 				}
+			}
+			// Column-gap rects between adjacent columns
+			for (let i = 0; i < cols.length - 1; i++) {
+				const prevCol = cols[i];
+				const nextCol = cols[i + 1];
+				const gapX = Math.max(...prevCol.map((r) => r.right));
+				const gapLeft = Math.min(...nextCol.map((r) => r.left));
+				const gapWidth = gapLeft - gapX;
+				if (gapWidth <= 0) continue;
+				const allRects = [...prevCol, ...nextCol];
+				const y = Math.min(...allRects.map((r) => r.top));
+				const bottom = Math.max(...allRects.map((r) => r.bottom));
+				rects.push({
+					type: "gap",
+					side: "right",
+					x: gapX,
+					y,
+					width: gapWidth,
+					height: bottom - y,
+					value: model.gap.column,
+				});
 			}
 		}
 	}
