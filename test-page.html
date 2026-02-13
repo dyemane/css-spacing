@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSS Spacing Inspector — Visual Test</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 40px auto; background: #f5f5f5; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.1rem; margin-top: 2rem; color: #555; }
+  .container { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin-bottom: 24px; }
+  .box { background: #e0e7ff; border: 1px solid #a5b4fc; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; color: #3730a3; }
+
+  /* Flex row wrap — should show column-gap + row-gap */
+  .flex-wrap-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    width: 320px;
+  }
+  .flex-wrap-row .box { width: 140px; height: 60px; }
+
+  /* Flex column wrap — should show row-gap + column-gap */
+  .flex-wrap-col {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: wrap;
+    gap: 12px;
+    height: 150px;
+    width: 400px;
+  }
+  .flex-wrap-col .box { width: 120px; height: 60px; }
+
+  /* Grid — should show both row-gap and column-gap */
+  .grid-2x2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    width: 320px;
+  }
+  .grid-2x2 .box { height: 60px; }
+
+  /* 3 rows wrapped */
+  .flex-3rows {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 200px;
+  }
+  .flex-3rows .box { width: 180px; height: 40px; }
+
+  /* Single row (no wrapping) — only column-gaps */
+  .flex-single-row {
+    display: flex;
+    gap: 16px;
+  }
+  .flex-single-row .box { width: 100px; height: 50px; }
+</style>
+</head>
+<body>
+  <h1>CSS Spacing Inspector — Gap Overlay Test</h1>
+
+  <h2>Flex Row Wrap (gap: 16px) — expect column-gap + row-gap</h2>
+  <div class="container">
+    <div class="flex-wrap-row">
+      <div class="box">1</div>
+      <div class="box">2</div>
+      <div class="box">3</div>
+      <div class="box">4</div>
+    </div>
+  </div>
+
+  <h2>Flex Column Wrap (gap: 12px) — expect row-gap + column-gap</h2>
+  <div class="container">
+    <div class="flex-wrap-col">
+      <div class="box">A</div>
+      <div class="box">B</div>
+      <div class="box">C</div>
+    </div>
+  </div>
+
+  <h2>Grid 2x2 (gap: 20px) — expect both directions</h2>
+  <div class="container">
+    <div class="grid-2x2">
+      <div class="box">G1</div>
+      <div class="box">G2</div>
+      <div class="box">G3</div>
+      <div class="box">G4</div>
+    </div>
+  </div>
+
+  <h2>Flex Wrap 3 Rows (gap: 10px) — expect 2 row-gap rects</h2>
+  <div class="container">
+    <div class="flex-3rows">
+      <div class="box">R1</div>
+      <div class="box">R2</div>
+      <div class="box">R3</div>
+    </div>
+  </div>
+
+  <h2>Single Row (gap: 16px) — column-gaps only, no row-gap</h2>
+  <div class="container">
+    <div class="flex-single-row">
+      <div class="box">X</div>
+      <div class="box">Y</div>
+      <div class="box">Z</div>
+    </div>
+  </div>
+</body>
+</html>
