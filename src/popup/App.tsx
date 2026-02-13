@@ -44,7 +44,10 @@ export function App() {
 	) => {
 		const next = { ...settings, [key]: value };
 		setSettings(next);
-		chrome.storage.local.set({ settings: next });
+		// showInconsistencies is per-tab only — don't persist to storage
+		if (key !== "showInconsistencies") {
+			chrome.storage.local.set({ settings: next });
+		}
 		chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
 			if (tabs[0]?.id) {
 				chrome.tabs.sendMessage(tabs[0].id, {

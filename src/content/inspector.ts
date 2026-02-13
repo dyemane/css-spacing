@@ -15,19 +15,31 @@ const settings: Settings = {
 	showInconsistencies: false,
 };
 
-// Load saved settings on init
+// Load saved settings on init (showInconsistencies is per-tab, never persisted)
 chrome.storage.local.get("settings", (result) => {
 	if (result.settings) {
-		Object.assign(settings, result.settings);
+		const { showInconsistencies: _, ...persisted } = result.settings;
+		Object.assign(settings, persisted);
 		enabled = settings.enabled;
 	}
 });
 
 const MAX_SIBLINGS = 20;
 
+function isLayoutContainer(el: Element): boolean {
+	const display = getComputedStyle(el).display;
+	return (
+		display === "flex" ||
+		display === "inline-flex" ||
+		display === "grid" ||
+		display === "inline-grid"
+	);
+}
+
 function getSiblingInconsistencies(target: Element): Inconsistency[] {
 	const parent = target.parentElement;
 	if (!parent || parent.children.length < 2) return [];
+	if (!isLayoutContainer(parent)) return [];
 	const children = Array.from(parent.children);
 	const capped = children.slice(0, MAX_SIBLINGS);
 	const siblingModels = capped.map((child) => getSpacingModel(child));

@@ -55,6 +55,22 @@
     gap: 16px;
   }
   .flex-single-row .box { width: 100px; height: 50px; }
+
+  /* Inconsistency tests */
+  .consistent-row { display: flex; gap: 12px; }
+  .consistent-row .box { width: 100px; height: 50px; margin: 8px; padding: 12px; }
+
+  .inconsistent-margin { display: flex; gap: 12px; }
+  .inconsistent-margin .box { width: 100px; height: 50px; margin: 8px; }
+  .inconsistent-margin .box.outlier { margin-top: 20px; }
+
+  .inconsistent-padding { display: flex; gap: 12px; }
+  .inconsistent-padding .box { width: 100px; height: 50px; padding: 16px; }
+  .inconsistent-padding .box.outlier { padding-left: 4px; }
+
+  .inconsistent-multi { display: flex; gap: 12px; }
+  .inconsistent-multi .box { width: 100px; height: 50px; margin: 8px; padding: 12px; }
+  .inconsistent-multi .box.outlier { margin-top: 20px; padding-left: 4px; }
 </style>
 </head>
 <body>
@@ -104,6 +120,45 @@
       <div class="box">X</div>
       <div class="box">Y</div>
       <div class="box">Z</div>
+    </div>
+  </div>
+
+  <h1 style="margin-top: 3rem;">Inconsistency Detection Tests</h1>
+  <p style="color: #666;">Enable "Inconsistencies" in the popup, then hover each row. Red badges should appear only on outlier elements.</p>
+
+  <h2>All Consistent (margin: 8px, padding: 12px) — no warnings expected</h2>
+  <div class="container">
+    <div class="consistent-row">
+      <div class="box">Same</div>
+      <div class="box">Same</div>
+      <div class="box">Same</div>
+    </div>
+  </div>
+
+  <h2>Margin Outlier (3rd child: margin-top 20px vs 8px) — 1 warning</h2>
+  <div class="container">
+    <div class="inconsistent-margin">
+      <div class="box">8px</div>
+      <div class="box">8px</div>
+      <div class="box outlier">20px top</div>
+    </div>
+  </div>
+
+  <h2>Padding Outlier (2nd child: padding-left 4px vs 16px) — 1 warning</h2>
+  <div class="container">
+    <div class="inconsistent-padding">
+      <div class="box">16px</div>
+      <div class="box outlier">4px left</div>
+      <div class="box">16px</div>
+    </div>
+  </div>
+
+  <h2>Multiple Outliers (3rd child: margin-top + padding-left) — 2 stacked warnings</h2>
+  <div class="container">
+    <div class="inconsistent-multi">
+      <div class="box">Normal</div>
+      <div class="box">Normal</div>
+      <div class="box outlier">2 issues</div>
     </div>
   </div>
 </body>
