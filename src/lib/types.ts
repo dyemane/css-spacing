@@ -10,6 +10,8 @@ export interface SpacingModel {
 	padding: BoxSides;
 	gap: { row: number; column: number } | null;
 	boundingRect: DOMRect;
+	childRects: DOMRect[];
+	flexDirection: "row" | "column" | null;
 }
 
 export interface OverlayRect {

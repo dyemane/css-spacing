@@ -96,5 +96,87 @@ export function computeOverlayRects(model: SpacingModel): OverlayRect[] {
 		});
 	}
 
+	// Gap rects between children
+	if (model.gap && model.childRects.length >= 2) {
+		const direction = model.flexDirection ?? "row";
+		const children = [...model.childRects];
+
+		if (direction === "row") {
+			// Group children into rows by similar top values
+			const rows = groupByRow(children);
+			for (const row of rows) {
+				row.sort((a, b) => a.left - b.left);
+				for (let i = 0; i < row.length - 1; i++) {
+					const gapX = row[i].right;
+					const gapWidth = row[i + 1].left - row[i].right;
+					if (gapWidth <= 0) continue;
+					const sharedTop = Math.max(row[i].top, row[i + 1].top);
+					const sharedBottom = Math.min(row[i].bottom, row[i + 1].bottom);
+					if (sharedBottom <= sharedTop) continue;
+					rects.push({
+						type: "gap",
+						side: "right",
+						x: gapX,
+						y: sharedTop,
+						width: gapWidth,
+						height: sharedBottom - sharedTop,
+						value: model.gap.column,
+					});
+				}
+			}
+		} else {
+			// Group children into columns by similar left values
+			const cols = groupByColumn(children);
+			for (const col of cols) {
+				col.sort((a, b) => a.top - b.top);
+				for (let i = 0; i < col.length - 1; i++) {
+					const gapY = col[i].bottom;
+					const gapHeight = col[i + 1].top - col[i].bottom;
+					if (gapHeight <= 0) continue;
+					const sharedLeft = Math.max(col[i].left, col[i + 1].left);
+					const sharedRight = Math.min(col[i].right, col[i + 1].right);
+					if (sharedRight <= sharedLeft) continue;
+					rects.push({
+						type: "gap",
+						side: "bottom",
+						x: sharedLeft,
+						y: gapY,
+						width: sharedRight - sharedLeft,
+						height: gapHeight,
+						value: model.gap.row,
+					});
+				}
+			}
+		}
+	}
+
 	return rects;
+}
+
+function groupByRow(rects: DOMRect[]): DOMRect[][] {
+	const sorted = [...rects].sort((a, b) => a.top - b.top);
+	const rows: DOMRect[][] = [];
+	for (const r of sorted) {
+		const lastRow = rows[rows.length - 1];
+		if (lastRow && Math.abs(r.top - lastRow[0].top) < 2) {
+			lastRow.push(r);
+		} else {
+			rows.push([r]);
+		}
+	}
+	return rows;
+}
+
+function groupByColumn(rects: DOMRect[]): DOMRect[][] {
+	const sorted = [...rects].sort((a, b) => a.left - b.left);
+	const cols: DOMRect[][] = [];
+	for (const r of sorted) {
+		const lastCol = cols[cols.length - 1];
+		if (lastCol && Math.abs(r.left - lastCol[0].left) < 2) {
+			lastCol.push(r);
+		} else {
+			cols.push([r]);
+		}
+	}
+	return cols;
 }

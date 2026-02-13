@@ -31,7 +31,10 @@ export function renderOverlays(model: SpacingModel, settings: Settings): void {
 		}
 	}
 
-	const rects = computeOverlayRects(model);
+	const allRects = computeOverlayRects(model);
+	const rects = settings.showGap
+		? allRects
+		: allRects.filter((r) => r.type !== "gap");
 	const fragment = document.createDocumentFragment();
 
 	for (const rect of rects) {
@@ -52,26 +55,6 @@ export function renderOverlays(model: SpacingModel, settings: Settings): void {
 		}
 
 		fragment.appendChild(div);
-	}
-
-	// Show gap info as a label on the element if gap exists
-	if (model.gap && settings.showGap) {
-		const gapDiv = document.createElement("div");
-		gapDiv.className = "csi-overlay csi-overlay--gap";
-		gapDiv.style.cssText = `
-			transform: translate(${model.boundingRect.left}px, ${model.boundingRect.top - 18}px);
-			width: auto;
-			height: 16px;
-			--csi-opacity: 0.8;
-		`;
-		const label = document.createElement("span");
-		label.className = "csi-label";
-		const parts: string[] = [];
-		if (model.gap.row) parts.push(`row: ${model.gap.row}px`);
-		if (model.gap.column) parts.push(`col: ${model.gap.column}px`);
-		label.textContent = `gap ${parts.join(", ")}`;
-		gapDiv.appendChild(label);
-		fragment.appendChild(gapDiv);
 	}
 
 	root.appendChild(fragment);

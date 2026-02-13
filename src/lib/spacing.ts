@@ -18,9 +18,34 @@ function parseGap(style: CSSStyleDeclaration): SpacingModel["gap"] {
 	return { row: rowGap, column: columnGap };
 }
 
+function getFlexDirection(style: CSSStyleDeclaration): "row" | "column" | null {
+	const display = style.display;
+
+	if (display === "flex" || display === "inline-flex") {
+		const dir = style.flexDirection;
+		return dir === "column" || dir === "column-reverse" ? "column" : "row";
+	}
+
+	if (display === "grid" || display === "inline-grid") {
+		const flow = style.gridAutoFlow;
+		return flow.startsWith("column") ? "column" : "row";
+	}
+
+	return null;
+}
+
 export function getSpacingModel(element: Element): SpacingModel {
 	const style = getComputedStyle(element);
 	const rect = element.getBoundingClientRect();
+	const gap = parseGap(style);
+	const flexDirection = getFlexDirection(style);
+
+	const childRects: DOMRect[] = [];
+	if (gap && element.children.length > 0) {
+		for (let i = 0; i < element.children.length; i++) {
+			childRects.push(element.children[i].getBoundingClientRect());
+		}
+	}
 
 	return {
 		margin: {
@@ -35,7 +60,9 @@ export function getSpacingModel(element: Element): SpacingModel {
 			bottom: Number.parseFloat(style.paddingBottom),
 			left: Number.parseFloat(style.paddingLeft),
 		},
-		gap: parseGap(style),
+		gap,
 		boundingRect: rect,
+		childRects,
+		flexDirection,
 	};
 }

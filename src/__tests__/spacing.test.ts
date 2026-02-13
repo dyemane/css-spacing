@@ -5,9 +5,25 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
+function makeChildRect(overrides: Partial<DOMRect> = {}): DOMRect {
+	return {
+		top: 100,
+		right: 150,
+		bottom: 130,
+		left: 100,
+		width: 50,
+		height: 30,
+		x: 100,
+		y: 100,
+		toJSON: () => {},
+		...overrides,
+	} as DOMRect;
+}
+
 function mockElement(
 	styleProps: Record<string, string>,
 	rect: Partial<DOMRect> = {},
+	childRects: DOMRect[] = [],
 ): Element {
 	const fullRect = {
 		top: 100,
@@ -34,11 +50,18 @@ function mockElement(
 		display: "block",
 		rowGap: "normal",
 		columnGap: "normal",
+		flexDirection: "row",
+		gridAutoFlow: "row",
 		...styleProps,
 	};
 
+	const children = childRects.map((cr) => ({
+		getBoundingClientRect: () => cr,
+	}));
+
 	const el = {
 		getBoundingClientRect: () => fullRect as DOMRect,
+		children: Object.assign(children, { length: children.length }),
 	} as unknown as Element;
 
 	vi.stubGlobal(
@@ -170,5 +193,73 @@ describe("getSpacingModel", () => {
 		expect(model.boundingRect.left).toBe(80);
 		expect(model.boundingRect.width).toBe(300);
 		expect(model.boundingRect.height).toBe(150);
+	});
+
+	it("collects childRects and flexDirection for flex container with gap", () => {
+		const cr1 = makeChildRect({ left: 10, right: 60 });
+		const cr2 = makeChildRect({ left: 76, right: 126 });
+		const el = mockElement(
+			{
+				display: "flex",
+				rowGap: "0px",
+				columnGap: "16px",
+				flexDirection: "row",
+			},
+			{},
+			[cr1, cr2],
+		);
+		const model = getSpacingModel(el);
+
+		expect(model.childRects).toHaveLength(2);
+		expect(model.childRects[0].left).toBe(10);
+		expect(model.childRects[1].left).toBe(76);
+		expect(model.flexDirection).toBe("row");
+	});
+
+	it("returns column flexDirection for flex-direction: column", () => {
+		const el = mockElement(
+			{
+				display: "flex",
+				rowGap: "8px",
+				columnGap: "0px",
+				flexDirection: "column",
+			},
+			{},
+			[makeChildRect()],
+		);
+		const model = getSpacingModel(el);
+		expect(model.flexDirection).toBe("column");
+	});
+
+	it("infers column direction from grid-auto-flow: column", () => {
+		const el = mockElement(
+			{
+				display: "grid",
+				rowGap: "10px",
+				columnGap: "10px",
+				gridAutoFlow: "column",
+			},
+			{},
+			[makeChildRect()],
+		);
+		const model = getSpacingModel(el);
+		expect(model.flexDirection).toBe("column");
+	});
+
+	it("returns empty childRects and null flexDirection for non-flex element", () => {
+		const el = mockElement({ display: "block" }, {}, [makeChildRect()]);
+		const model = getSpacingModel(el);
+		expect(model.childRects).toHaveLength(0);
+		expect(model.flexDirection).toBeNull();
+	});
+
+	it("returns empty childRects when flex container has zero gap", () => {
+		const el = mockElement(
+			{ display: "flex", rowGap: "0px", columnGap: "0px" },
+			{},
+			[makeChildRect()],
+		);
+		const model = getSpacingModel(el);
+		expect(model.childRects).toHaveLength(0);
 	});
 });
