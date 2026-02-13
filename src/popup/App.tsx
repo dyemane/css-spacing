@@ -6,6 +6,7 @@ const DEFAULT_SETTINGS: Settings = {
 	showValues: true,
 	opacity: 0.3,
 	showGap: true,
+	showInconsistencies: true,
 };
 
 export function App() {
@@ -78,6 +79,19 @@ export function App() {
 					checked={settings.showGap}
 					onChange={(e) =>
 						updateSetting("showGap", (e.target as HTMLInputElement).checked)
+					}
+				/>
+			</label>
+			<label class="setting-row">
+				<span>Inconsistencies</span>
+				<input
+					type="checkbox"
+					checked={settings.showInconsistencies}
+					onChange={(e) =>
+						updateSetting(
+							"showInconsistencies",
+							(e.target as HTMLInputElement).checked,
+						)
 					}
 				/>
 			</label>

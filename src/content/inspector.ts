@@ -1,5 +1,6 @@
+import { detectInconsistencies } from "../lib/inconsistency.js";
 import { getSpacingModel } from "../lib/spacing.js";
-import type { Settings } from "../lib/types.js";
+import type { Inconsistency, Settings } from "../lib/types.js";
 import { isOverlayElement, removeOverlays, renderOverlays } from "./overlay.js";
 
 let enabled = false;
@@ -11,6 +12,7 @@ const settings: Settings = {
 	showValues: true,
 	opacity: 0.3,
 	showGap: true,
+	showInconsistencies: true,
 };
 
 // Load saved settings on init
@@ -21,6 +23,17 @@ chrome.storage.local.get("settings", (result) => {
 	}
 });
 
+const MAX_SIBLINGS = 20;
+
+function getSiblingInconsistencies(target: Element): Inconsistency[] {
+	const parent = target.parentElement;
+	if (!parent || parent.children.length < 2) return [];
+	const children = Array.from(parent.children);
+	const capped = children.slice(0, MAX_SIBLINGS);
+	const siblingModels = capped.map((child) => getSpacingModel(child));
+	return detectInconsistencies(siblingModels);
+}
+
 function onMouseMove(event: MouseEvent) {
 	if (rafId !== null) return;
 	rafId = requestAnimationFrame(() => {
@@ -29,7 +42,8 @@ function onMouseMove(event: MouseEvent) {
 		const target = event.target as Element;
 		if (isOverlayElement(target)) return;
 		const model = getSpacingModel(target);
-		renderOverlays(model, settings);
+		const inconsistencies = getSiblingInconsistencies(target);
+		renderOverlays(model, settings, inconsistencies);
 	});
 }
 
@@ -45,7 +59,8 @@ function onClick(event: MouseEvent) {
 		// Freeze on new element
 		frozenElement = target;
 		const model = getSpacingModel(target);
-		renderOverlays(model, settings);
+		const inconsistencies = getSiblingInconsistencies(target);
+		renderOverlays(model, settings, inconsistencies);
 	}
 }
 

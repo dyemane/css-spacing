@@ -37,3 +37,19 @@
 	white-space: nowrap;
 	pointer-events: none;
 }
+
+.csi-overlay--warning {
+	background: rgba(220, 38, 38, 0.9);
+	border-radius: 3px;
+	padding: 2px 5px;
+	width: auto;
+	height: auto;
+	align-items: flex-start;
+	justify-content: flex-start;
+}
+
+.csi-overlay--warning .csi-label {
+	font-size: 9px;
+	background: none;
+	padding: 0;
+}

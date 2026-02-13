@@ -1,5 +1,5 @@
 import { computeOverlayRects } from "../lib/geometry.js";
-import type { Settings, SpacingModel } from "../lib/types.js";
+import type { Inconsistency, Settings, SpacingModel } from "../lib/types.js";
 import styles from "./styles.css?inline";
 
 let container: HTMLDivElement | null = null;
@@ -20,7 +20,11 @@ function ensureContainer(): ShadowRoot {
 	return shadowRoot;
 }
 
-export function renderOverlays(model: SpacingModel, settings: Settings): void {
+export function renderOverlays(
+	model: SpacingModel,
+	settings: Settings,
+	inconsistencies: Inconsistency[] = [],
+): void {
 	const root = ensureContainer();
 
 	// Clear previous overlays (keep the <style> element)
@@ -55,6 +59,35 @@ export function renderOverlays(model: SpacingModel, settings: Settings): void {
 		}
 
 		fragment.appendChild(div);
+	}
+
+	if (settings.showInconsistencies && inconsistencies.length > 0) {
+		// Group inconsistencies by childIndex to stack badges
+		const byChild = new Map<number, Inconsistency[]>();
+		for (const inc of inconsistencies) {
+			const list = byChild.get(inc.childIndex) ?? [];
+			list.push(inc);
+			byChild.set(inc.childIndex, list);
+		}
+
+		for (const [, items] of byChild) {
+			for (let i = 0; i < items.length; i++) {
+				const inc = items[i];
+				const div = document.createElement("div");
+				div.className = "csi-overlay csi-overlay--warning";
+				const offsetY = i * 18;
+				div.style.cssText = `
+					transform: translate(${inc.rect.right}px, ${inc.rect.top + offsetY}px);
+				`;
+
+				const label = document.createElement("span");
+				label.className = "csi-label";
+				label.textContent = `${Math.round(inc.value)}px \u2260 ${Math.round(inc.expectedValue)}px ${inc.property}`;
+				div.appendChild(label);
+
+				fragment.appendChild(div);
+			}
+		}
 	}
 
 	root.appendChild(fragment);

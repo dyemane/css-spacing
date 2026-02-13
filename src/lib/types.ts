@@ -29,6 +29,7 @@ export interface Settings {
 	showValues: boolean;
 	opacity: number;
 	showGap: boolean;
+	showInconsistencies: boolean;
 }
 
 export type MessageType =
@@ -36,10 +37,10 @@ export type MessageType =
 	| { type: "getState" }
 	| { type: "updateSettings"; settings: Partial<Settings> };
 
-// TODO: Phase 2 — Inconsistency detection
-// export interface Inconsistency {
-// 	element: Element;
-// 	property: string;
-// 	value: number;
-// 	siblingValue: number;
-// }
+export interface Inconsistency {
+	childIndex: number;
+	property: string;
+	value: number;
+	expectedValue: number;
+	rect: DOMRect;
+}
