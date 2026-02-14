@@ -35,7 +35,13 @@
 	padding: 1px 4px;
 	border-radius: 2px;
 	white-space: nowrap;
-	pointer-events: none;
+	pointer-events: auto;
+	cursor: pointer;
+	transition: background 0.15s;
+}
+
+.csi-label--copied {
+	background: rgba(34, 197, 94, 0.9);
 }
 
 .csi-overlay--warning {
@@ -52,4 +58,6 @@
 	font-size: 9px;
 	background: none;
 	padding: 0;
+	pointer-events: none;
+	cursor: default;
 }

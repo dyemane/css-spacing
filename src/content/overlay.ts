@@ -55,6 +55,12 @@ export function renderOverlays(
 			const label = document.createElement("span");
 			label.className = "csi-label";
 			label.textContent = `${Math.round(rect.value)}px`;
+			label.addEventListener("click", () => {
+				navigator.clipboard.writeText(label.textContent ?? "").then(() => {
+					label.classList.add("csi-label--copied");
+					setTimeout(() => label.classList.remove("csi-label--copied"), 600);
+				});
+			});
 			div.appendChild(label);
 		}
 
