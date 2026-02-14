@@ -23,7 +23,7 @@ Chrome extension -- hover over any element to see margin, padding, and gap overl
 MV3 Chrome extension with three layers:
 
 - **Content script** (`src/content/`) -- injected on all pages, handles mouse events and renders overlays
-- **Popup** (`src/popup/`) -- toggle on/off, settings (overlay opacity, show values, snap to grid)
+- **Popup** (`src/popup/`) -- toggle on/off, settings (show values, show gap, inconsistencies, opacity)
 - **Lib** (`src/lib/`) -- spacing calculation and overlay geometry (pure functions, fully testable)
 
 ### File Structure
@@ -31,9 +31,9 @@ MV3 Chrome extension with three layers:
 ```
 src/
 ├── content/
-│   ├── inspector.ts          # Entry point: mousemove/click listeners, toggle
-│   ├── overlay.ts            # Create/position/remove overlay DOM elements
-│   └── styles.css            # Overlay styling (margin=orange, padding=green, gap=blue)
+│   ├── inspector.ts          # Entry point: mousemove/click listeners, toggle, sibling detection
+│   ├── overlay.ts            # Create/position/remove overlay DOM elements + warning badges
+│   └── styles.css            # Overlay styling (margin=orange, padding=green, gap=blue, warning=red)
 ├── popup/
 │   ├── index.html
 │   ├── index.tsx             # Preact render entry
@@ -43,10 +43,12 @@ src/
 ├── lib/
 │   ├── spacing.ts            # getComputedStyle -> SpacingModel
 │   ├── geometry.ts           # Calculate overlay rects relative to viewport
-│   └── types.ts              # SpacingModel, OverlayRect, Settings
+│   ├── inconsistency.ts      # Pure detection: find spacing outliers among siblings
+│   └── types.ts              # SpacingModel, OverlayRect, Settings, Inconsistency
 └── __tests__/
     ├── spacing.test.ts
-    └── geometry.test.ts
+    ├── geometry.test.ts
+    └── inconsistency.test.ts
 ```
 
 ### Data Flow
@@ -68,6 +70,8 @@ interface SpacingModel {
 	padding: BoxSides;
 	gap: { row: number; column: number } | null; // only for flex/grid containers
 	boundingRect: DOMRect;
+	childRects: DOMRect[];
+	flexDirection: "row" | "column" | null;
 }
 
 interface BoxSides {
@@ -92,6 +96,15 @@ interface Settings {
 	showValues: boolean;
 	opacity: number;
 	showGap: boolean;
+	showInconsistencies: boolean; // per-tab only, never persisted to storage
+}
+
+interface Inconsistency {
+	childIndex: number;      // index among siblings
+	property: string;        // "margin-top", "padding-left", etc.
+	value: number;           // this sibling's value
+	expectedValue: number;   // the mode (most common) value
+	rect: DOMRect;           // bounding rect for positioning the warning
 }
 
 type MessageType =
@@ -175,6 +188,7 @@ Each spacing value gets its own absolutely positioned `<div>`:
 - **Margin**: `rgba(255, 165, 0, opacity)` -- orange
 - **Padding**: `rgba(0, 128, 0, opacity)` -- green
 - **Gap**: `rgba(0, 100, 255, opacity)` -- blue
+- **Warning**: `rgba(220, 38, 38, 0.9)` -- red (inconsistency badges)
 
 Each overlay div contains a `<span>` label showing the pixel value (e.g., "8px"):
 
@@ -189,8 +203,8 @@ Each overlay div contains a `<span>` label showing the pixel value (e.g., "8px")
 // Remove all overlays from the container
 export function removeOverlays(): void;
 
-// Render overlays for a SpacingModel
-export function renderOverlays(model: SpacingModel, settings: Settings): void;
+// Render overlays for a SpacingModel, optionally with inconsistency warning badges
+export function renderOverlays(model: SpacingModel, settings: Settings, inconsistencies?: Inconsistency[]): void;
 
 // Check if an element is part of the overlay system
 export function isOverlayElement(el: Element): boolean;
@@ -356,39 +370,15 @@ Convert a `SpacingModel` into positioned `OverlayRect[]` for overlay.ts to rende
 
 ### Gap Rects
 
-Gap visualization is more complex -- it requires iterating the children of the flex/grid container:
+Gap visualization iterates children of flex/grid containers:
 
-1. Get all direct children of the hovered element
-2. For each pair of adjacent children, compute the space between them
-3. Create an overlay rect filling that gap space
-4. Use `column` gap for horizontal gaps (flex-direction: row) and `row` gap for vertical gaps
+1. Get all direct children via `childRects` on the SpacingModel
+2. Group children into rows (for flex-direction: row) or columns (for flex-direction: column) based on position
+3. For each pair of adjacent children in the same row/column, create a column-gap or row-gap rect
+4. For each pair of adjacent rows/columns, create a row-gap or column-gap rect spanning the full extent
+5. Skip gap rects where children overlap (width or height <= 0)
 
-This is a stretch feature. For v0.1, show gap values in the overlay label but skip between-children visualization. Just highlight the container with a gap indicator.
-
-### Main Function
-
-```typescript
-export function computeOverlayRects(model: SpacingModel): OverlayRect[] {
-	const rects: OverlayRect[] = [];
-	const { margin, padding, gap, boundingRect: rect } = model;
-
-	// Add margin rects (skip if value is 0)
-	if (margin.top !== 0) rects.push(/* top margin rect */);
-	if (margin.right !== 0) rects.push(/* right margin rect */);
-	if (margin.bottom !== 0) rects.push(/* bottom margin rect */);
-	if (margin.left !== 0) rects.push(/* left margin rect */);
-
-	// Add padding rects (skip if value is 0)
-	if (padding.top !== 0) rects.push(/* top padding rect */);
-	if (padding.right !== 0) rects.push(/* right padding rect */);
-	if (padding.bottom !== 0) rects.push(/* bottom padding rect */);
-	if (padding.left !== 0) rects.push(/* left padding rect */);
-
-	// Gap indicator (v0.1: label only, no between-child overlays)
-
-	return rects;
-}
-```
+Handles: single-direction flex, wrapped flex (both row and column), and CSS Grid.
 
 ## Popup
 
@@ -414,97 +404,9 @@ Simple Preact UI for toggling the inspector and adjusting settings.
 
 ### popup/App.tsx
 
-```tsx
-import { useEffect, useState } from "preact/hooks";
-import type { Settings } from "../lib/types";
+Settings: Inspect toggle, Show values, Show gap, Inconsistencies, Opacity slider.
 
-const DEFAULT_SETTINGS: Settings = {
-	enabled: false,
-	showValues: true,
-	opacity: 0.3,
-	showGap: true,
-};
-
-export function App() {
-	const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-
-	useEffect(() => {
-		// Load settings from chrome.storage.local
-		chrome.storage.local.get("settings", (result) => {
-			if (result.settings) setSettings(result.settings);
-		});
-		// Query content script for current enabled state
-		chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-			if (tabs[0]?.id) {
-				chrome.tabs.sendMessage(tabs[0].id, { type: "getState" }, (res) => {
-					if (res) setSettings((s) => ({ ...s, enabled: res.enabled }));
-				});
-			}
-		});
-	}, []);
-
-	const toggle = () => {
-		chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-			if (tabs[0]?.id) {
-				chrome.tabs.sendMessage(tabs[0].id, { type: "toggle" }, (res) => {
-					if (res) setSettings((s) => ({ ...s, enabled: res.enabled }));
-				});
-			}
-		});
-	};
-
-	const updateSetting = <K extends keyof Settings>(key: K, value: Settings[K]) => {
-		const next = { ...settings, [key]: value };
-		setSettings(next);
-		chrome.storage.local.set({ settings: next });
-		chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-			if (tabs[0]?.id) {
-				chrome.tabs.sendMessage(tabs[0].id, {
-					type: "updateSettings",
-					settings: { [key]: value },
-				});
-			}
-		});
-	};
-
-	return (
-		<div class="popup">
-			<h1>CSS Spacing</h1>
-			<label class="toggle-row">
-				<span>Inspect</span>
-				<input type="checkbox" checked={settings.enabled} onChange={toggle} />
-			</label>
-			<label class="setting-row">
-				<span>Show values</span>
-				<input
-					type="checkbox"
-					checked={settings.showValues}
-					onChange={(e) => updateSetting("showValues", (e.target as HTMLInputElement).checked)}
-				/>
-			</label>
-			<label class="setting-row">
-				<span>Show gap</span>
-				<input
-					type="checkbox"
-					checked={settings.showGap}
-					onChange={(e) => updateSetting("showGap", (e.target as HTMLInputElement).checked)}
-				/>
-			</label>
-			<label class="setting-row">
-				<span>Opacity</span>
-				<input
-					type="range"
-					min="0.1"
-					max="0.5"
-					step="0.05"
-					value={settings.opacity}
-					onInput={(e) => updateSetting("opacity", parseFloat((e.target as HTMLInputElement).value))}
-				/>
-			</label>
-		</div>
-	);
-}
-```
+`updateSetting` sends the value to the active tab's content script and persists to `chrome.storage.local` -- except `showInconsistencies`, which is per-tab only and never written to storage.
 
 ### popup/styles/popup.css
 
@@ -564,45 +466,57 @@ render(<App />, document.getElementById("app")!);
 	white-space: nowrap;
 	pointer-events: none;
 }
+
+.csi-overlay--warning {
+	background: rgba(220, 38, 38, 0.9);
+	border-radius: 3px;
+	padding: 2px 5px;
+	width: auto;
+	height: auto;
+}
+
+.csi-overlay--warning .csi-label {
+	font-size: 9px;
+	background: none;
+	padding: 0;
+}
 ```
 
-Note: since overlay.ts should use Shadow DOM, these styles will be injected inside the shadow root rather than relying on the content script CSS file in the manifest. The `styles.css` file imported in the content script entry point should be the shadow root stylesheet.
+Styles are injected inside a closed Shadow DOM root via Vite's `?inline` CSS import, keeping them isolated from page styles.
 
-## Inconsistency Detection (Stretch Goal -- Phase 2)
+## Inconsistency Detection
 
-Flag spacing inconsistencies between sibling elements:
+Detects spacing inconsistencies between sibling elements inside flex/grid containers.
 
-1. When an element is hovered, also check its siblings (children of the same parent)
-2. Compute spacing for each sibling
-3. Compare margin/padding values across siblings
-4. If values differ by more than a configurable threshold (default: 2px), show a warning indicator
-5. Warning: small dot or icon at the corner of the inconsistent element
-6. Tooltip on the warning: "Inconsistent: 8px vs 12px margin-top among siblings"
+### How It Works
 
-Implementation approach:
-- New function in `spacing.ts`: `getInconsistencies(parent: Element): Inconsistency[]`
-- New type: `Inconsistency { element: Element; property: string; value: number; siblingValue: number }`
-- Render warnings in `overlay.ts` alongside spacing overlays
+1. When hovering an element, check if its parent is a flex or grid container
+2. If so, compute `SpacingModel` for each sibling (capped at 20 for performance)
+3. For each of 8 properties (margin-top/right/bottom/left, padding-top/right/bottom/left), find the mode value using threshold-grouped clustering
+4. Flag siblings whose value deviates from the mode by more than the threshold (default: 2px)
+5. Render red warning badges at the top-right corner of each inconsistent element
 
-Do NOT implement this in v0.1. Scaffold the types and add a TODO comment.
+### Key Design Decisions
 
-## Build Order
+- **Flex/grid only** -- only runs on children of flex or grid containers. Regular document flow siblings (headings, paragraphs, divs) naturally have different spacing, which would produce false positives.
+- **Per-tab, not persisted** -- `showInconsistencies` defaults to `false` on every new tab. The popup toggle sends it to the content script but does NOT save it to `chrome.storage.local`. This prevents unwanted noise on every page.
+- **Threshold grouping** -- values within 2px of each other are grouped before computing the mode. This handles sub-pixel rounding (e.g., 8px and 8.5px are treated as the same value).
 
-Implement files in this order to minimize broken imports:
+### Files
 
-1. `src/lib/types.ts` -- all interfaces and type exports
-2. `src/lib/spacing.ts` + `src/__tests__/spacing.test.ts` -- core getComputedStyle parsing
-3. `src/lib/geometry.ts` + `src/__tests__/geometry.test.ts` -- overlay rect calculation
-4. `src/content/styles.css` -- overlay colors and label styling
-5. `src/content/overlay.ts` -- DOM element creation/removal using Shadow DOM
-6. `src/content/inspector.ts` -- mouse event handling, toggle, freeze, ESC
-7. `src/popup/styles/popup.css` -- popup styling
-8. `src/popup/index.html` -- popup HTML shell
-9. `src/popup/index.tsx` -- Preact render entry
-10. `src/popup/App.tsx` -- toggle UI with settings
-11. Wire up messaging between popup and content script (already outlined in inspector.ts)
-12. Copy `manifest.json` to `dist/` as part of build (add a vite plugin or postbuild script)
-13. `npm run build` + load `dist/` as unpacked extension in Chrome + manual test
+- `src/lib/inconsistency.ts` -- pure `detectInconsistencies(siblings, threshold)` function, no DOM dependency
+- `src/content/inspector.ts` -- `getSiblingInconsistencies()` helper with `isLayoutContainer()` guard
+- `src/content/overlay.ts` -- renders `.csi-overlay--warning` badges, stacked vertically (18px offset) for multiple issues on the same element
+- `src/content/styles.css` -- `.csi-overlay--warning` styles
+- `src/__tests__/inconsistency.test.ts` -- 9 unit tests
+
+### Badge Format
+
+```
+8px ≠ 12px margin-top
+```
+
+Shows the element's value vs the expected mode value, plus the property name.
 
 ## Testing Strategy
 
@@ -622,17 +536,23 @@ Implement files in this order to minimize broken imports:
   - All four padding sides produce correct coordinates
   - Zero values are excluded from the output array
   - Negative margins produce rects with correct (negative) offsets
+  - Gap rects for flex row/column, wrapped flex, and grid
 
-### Manual Testing Checklist
+- `inconsistency.test.ts` -- pure function tests with mock SpacingModels:
+  - All siblings match -- returns empty
+  - Difference below threshold -- returns empty
+  - One outlier flagged with correct property/values
+  - Single child -- returns empty
+  - Mixed properties -- only inconsistent ones flagged
+  - Threshold grouping handles sub-pixel rounding
 
-- Load on a simple flexbox layout page -- verify gap detection
-- Load on a CSS Grid page -- verify gap detection
-- Test on a site with lots of nesting (e.g., GitHub) -- verify performance
-- Test freeze/unfreeze behavior
-- Test ESC to disable
-- Test popup toggle syncs with content script state
-- Verify overlays do not intercept mouse events
-- Verify overlays match Chrome DevTools box model values
+### Manual Testing
+
+`test-page.html` has visual test scenarios for both gap overlays and inconsistency detection. Serve it locally and load the extension:
+
+```bash
+python3 -m http.server 3334    # then open http://localhost:3334/test-page.html
+```
 
 ## Chrome APIs Used
 
