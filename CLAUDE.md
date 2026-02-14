@@ -585,18 +585,8 @@ npm run build        # tsc --noEmit && vite build
 
 ### Packaging
 
-The `manifest.json` in the project root needs to be copied to `dist/` after build. Add a vite `closeBundle` plugin or a postbuild script:
-
-```typescript
-// In vite.config.ts, add to plugins array:
-{
-	name: "copy-manifest",
-	closeBundle() {
-		copyFileSync("manifest.json", "dist/manifest.json");
-		// Also copy public/icons/ to dist/icons/
-		cpSync("public/icons", "dist/icons", { recursive: true });
-	},
-}
+```bash
+npm run package      # tsc + vite build + zip dist/ into css-spacing-inspector.zip
 ```
 
 ### Loading in Chrome
@@ -608,3 +598,32 @@ The `manifest.json` in the project root needs to be copied to `dist/` after buil
 5. Select the `dist/` directory
 6. Navigate to any page -- the extension is active
 7. Click the extension icon to open the popup and toggle inspection
+
+## Publishing
+
+### Chrome Web Store
+
+1. Bump version in both `manifest.json` and `package.json`
+2. Run `npm run package` -- produces `css-spacing-inspector.zip`
+3. Upload zip to [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)
+4. Copy listing description from `store/listing.md`
+5. Upload screenshots from `store/screenshots/` (1280x800 @2x)
+6. Set category: Developer Tools
+7. Submit for review
+
+### Store Assets
+
+- `store/listing.md` -- long description for the Chrome Web Store detail page
+- `store/screenshots/` -- 5 screenshots at 1280x800 (2x retina):
+  - `01-margin-padding.png` -- margin + padding overlays with px labels
+  - `02-gap-visualization.png` -- blue gap overlays between flex children
+  - `03-click-to-copy.png` -- frozen overlays showing click-to-inspect
+  - `04-inconsistency-detection.png` -- red warning badges on outlier elements
+  - `05-popup-settings.png` -- popup UI with toggle and settings
+- `store/generate-screenshots.mjs` -- Playwright script to regenerate screenshots
+
+### Version Bumping
+
+Update version in two files:
+- `manifest.json` -- `"version": "X.Y.Z"` (Chrome reads this)
+- `package.json` -- `"version": "X.Y.Z"` (keep in sync)
