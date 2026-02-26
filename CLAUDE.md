@@ -406,7 +406,9 @@ Simple Preact UI for toggling the inspector and adjusting settings.
 
 Settings: Inspect toggle, Show values, Show gap, Inconsistencies, Opacity slider.
 
-`updateSetting` sends the value to the active tab's content script and persists to `chrome.storage.local` -- except `showInconsistencies`, which is per-tab only and never written to storage.
+`updateSetting` sends the value to the active tab's content script and persists to `chrome.storage.local` -- except `enabled` and `showInconsistencies`, which are per-tab only and never written to storage. The popup also strips these when loading from storage on init.
+
+Includes a "Support this extension" link to Buy Me a Coffee in the footer.
 
 ### popup/styles/popup.css
 
@@ -499,7 +501,7 @@ Detects spacing inconsistencies between sibling elements inside flex/grid contai
 ### Key Design Decisions
 
 - **Flex/grid only** -- only runs on children of flex or grid containers. Regular document flow siblings (headings, paragraphs, divs) naturally have different spacing, which would produce false positives.
-- **Per-tab, not persisted** -- `showInconsistencies` defaults to `false` on every new tab. The popup toggle sends it to the content script but does NOT save it to `chrome.storage.local`. This prevents unwanted noise on every page.
+- **Per-tab, not persisted** -- both `enabled` and `showInconsistencies` default to `false` on every new tab. The popup toggle sends them to the content script but does NOT save them to `chrome.storage.local`. Only `showValues`, `showGap`, and `opacity` are persisted.
 - **Threshold grouping** -- values within 2px of each other are grouped before computing the mode. This handles sub-pixel rounding (e.g., 8px and 8.5px are treated as the same value).
 
 ### Files
@@ -614,12 +616,14 @@ npm run package      # tsc + vite build + zip dist/ into css-spacing-inspector.z
 ### Store Assets
 
 - `store/listing.md` -- long description for the Chrome Web Store detail page
-- `store/screenshots/` -- 5 screenshots at 1280x800 (2x retina):
+- `store/screenshots/` -- 5 screenshots at 1280x800:
   - `01-margin-padding.png` -- margin + padding overlays with px labels
   - `02-gap-visualization.png` -- blue gap overlays between flex children
   - `03-click-to-copy.png` -- frozen overlays showing click-to-inspect
   - `04-inconsistency-detection.png` -- red warning badges on outlier elements
   - `05-popup-settings.png` -- popup UI with toggle and settings
+- `store/promo-small.png` -- 440x280 small promo tile
+- `store/promo-marquee.png` -- 1400x560 marquee promo tile
 - `store/generate-screenshots.mjs` -- Playwright script to regenerate screenshots
 
 ### Version Bumping
