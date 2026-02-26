@@ -15,12 +15,15 @@ const settings: Settings = {
 	showInconsistencies: false,
 };
 
-// Load saved settings on init (showInconsistencies is per-tab, never persisted)
+// Load saved settings on init (enabled and showInconsistencies are per-tab, never persisted)
 chrome.storage.local.get("settings", (result) => {
 	if (result.settings) {
-		const { showInconsistencies: _, ...persisted } = result.settings;
+		const {
+			showInconsistencies: _,
+			enabled: __,
+			...persisted
+		} = result.settings;
 		Object.assign(settings, persisted);
-		enabled = settings.enabled;
 	}
 });
 

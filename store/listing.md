@@ -75,3 +75,7 @@ The only permission used beyond content script injection is `storage` (to rememb
 - **Click element** — Freeze overlays on that element
 - **Click label** — Copy the CSS value to clipboard
 - **Click elsewhere** — Unfreeze and resume hovering
+
+### Support
+
+If you find this extension useful, consider supporting development: https://buymeacoffee.com/dyemane

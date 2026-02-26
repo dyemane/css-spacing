@@ -14,7 +14,14 @@ export function App() {
 
 	useEffect(() => {
 		chrome.storage.local.get("settings", (result) => {
-			if (result.settings) setSettings(result.settings);
+			if (result.settings) {
+				const {
+					showInconsistencies: _,
+					enabled: __,
+					...persisted
+				} = result.settings;
+				setSettings((s) => ({ ...s, ...persisted }));
+			}
 		});
 		chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
 			if (tabs[0]?.id) {
@@ -44,9 +51,10 @@ export function App() {
 	) => {
 		const next = { ...settings, [key]: value };
 		setSettings(next);
-		// showInconsistencies is per-tab only — don't persist to storage
-		if (key !== "showInconsistencies") {
-			chrome.storage.local.set({ settings: next });
+		// enabled and showInconsistencies are per-tab only — don't persist to storage
+		if (key !== "showInconsistencies" && key !== "enabled") {
+			const { showInconsistencies: _, enabled: __, ...persisted } = next;
+			chrome.storage.local.set({ settings: persisted });
 		}
 		chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
 			if (tabs[0]?.id) {
@@ -114,6 +122,15 @@ export function App() {
 					}
 				/>
 			</label>
+			<div class="support-row">
+				<a
+					href="https://buymeacoffee.com/dyemane"
+					target="_blank"
+					rel="noopener noreferrer"
+				>
+					Support this extension
+				</a>
+			</div>
 		</div>
 	);
 }

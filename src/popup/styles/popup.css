@@ -50,3 +50,20 @@ input[type="range"] {
 	accent-color: #89b4fa;
 	cursor: pointer;
 }
+
+.support-row {
+	margin-top: 10px;
+	padding-top: 8px;
+	border-top: 1px solid #313244;
+	text-align: center;
+}
+
+.support-row a {
+	color: #a6adc8;
+	font-size: 11px;
+	text-decoration: none;
+}
+
+.support-row a:hover {
+	color: #f9e2af;
+}
